@@ -45,7 +45,7 @@ jobs:
         id: theos-cache
         with:
           path: ${{ github.workspace }}/theos
-          key: theos-ubuntu2404-swift58-sdk165-v5
+          key: theos-ubuntu2404-swift58-sdk165-v6
 
       - name: Setup Theos (manual)
         if: steps.theos-cache.outputs.cache-hit != 'true'
@@ -65,7 +65,7 @@ jobs:
           # Download iOS SDK (16.5 is reliable)
           mkdir -p $THEOS/sdks
           cd $THEOS/sdks
-          curl -fsSL "https://github.com/theos/sdks/releases/download/master-b05b48e/iPhoneOS16.5.sdk.tar.xz" -o sdk.tar.xz
+          curl -fsSL "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz" -o sdk.tar.xz
           tar -xJf sdk.tar.xz
           rm sdk.tar.xz
 
