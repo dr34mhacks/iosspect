@@ -1,8 +1,10 @@
 // AppDataReader.swift - installed apps + data / bundle containers.
 //
-// Parses the LaunchServices snapshot at
-//   <prefix>/var/mobile/Library/MobileInstallation/LastLaunchServicesMap.plist
-// where <prefix> is "" on rootful and "/var/jb" on rootless.
+// Parses the LaunchServices snapshot. Location varies by iOS version:
+//   - iOS 15-17: /var/mobile/Library/MobileInstallation/LastLaunchServicesMap.plist
+//   - iOS 18+:   /private/var/mobile/Library/MobileInstallation/LastLaunchServicesMap.plist
+//
+// Uses ContainerPaths for multi-path resolution across jailbreak types.
 
 import Foundation
 
@@ -12,8 +14,8 @@ final class AppDataReader {
     /// Returns one dictionary per installed app, in the schema the web
     /// UI expects (packageName / label / versionName / dataDir / etc.).
     func installedApps(includeSystem: Bool) -> [[String: Any]] {
-        let mapPath = self.lsMapPath
-        guard let raw = NSDictionary(contentsOfFile: mapPath) as? [String: Any] else {
+        guard let mapPath = ContainerPaths.launchServicesMapPath,
+              let raw = NSDictionary(contentsOfFile: mapPath) as? [String: Any] else {
             // Plist missing or unreadable. Fall back to filesystem scan
             // so the dashboard isn't a blank page even if the cache is
             // empty.
@@ -91,30 +93,38 @@ final class AppDataReader {
 
     /// When LastLaunchServicesMap is missing or empty, walk the install
     /// dirs directly. Covers third-party (`User`) installs plus jailbreak
-    /// `/Applications` apps.
+    /// `/Applications` apps. Checks all known container paths for iOS 15-18+.
     private func scanFilesystem(includeSystem: Bool) -> [[String: Any]] {
         var out: [[String: Any]] = []
+        var seen = Set<String>()  // Dedupe by bundle ID
         let fm = FileManager.default
 
-        // User apps: /var/containers/Bundle/Application/<UUID>/<Name>.app
-        let userBase = bundleBaseUser
-        if let userIds = try? fm.contentsOfDirectory(atPath: userBase) {
+        // User apps: Check all possible bundle container locations
+        for userBase in ContainerPaths.allBundleContainerBases {
+            guard let userIds = try? fm.contentsOfDirectory(atPath: userBase) else { continue }
             for u in userIds {
                 let uuidDir = userBase + "/" + u
                 guard let appName = (try? fm.contentsOfDirectory(atPath: uuidDir))?.first(where: { $0.hasSuffix(".app") }) else { continue }
                 let bundlePath = uuidDir + "/" + appName
                 guard let entry = synthesizeEntry(bundlePath: bundlePath, isSystem: false) else { continue }
-                out.append(entry)
+                let bundleId = entry["packageName"] as? String ?? ""
+                if !seen.contains(bundleId) {
+                    seen.insert(bundleId)
+                    out.append(entry)
+                }
             }
         }
 
         if includeSystem {
-            // Jailbreak side-loaded apps under /Applications or /var/jb/Applications
-            for sysBase in [bundleBaseSystem, "/Applications"] {
-                if let ids = try? fm.contentsOfDirectory(atPath: sysBase) {
-                    for d in ids where d.hasSuffix(".app") {
-                        let bundlePath = sysBase + "/" + d
-                        guard let entry = synthesizeEntry(bundlePath: bundlePath, isSystem: true) else { continue }
+            // Jailbreak side-loaded apps under all known system app paths
+            for sysBase in ContainerPaths.systemAppPaths {
+                guard let ids = try? fm.contentsOfDirectory(atPath: sysBase) else { continue }
+                for d in ids where d.hasSuffix(".app") {
+                    let bundlePath = sysBase + "/" + d
+                    guard let entry = synthesizeEntry(bundlePath: bundlePath, isSystem: true) else { continue }
+                    let bundleId = entry["packageName"] as? String ?? ""
+                    if !seen.contains(bundleId) {
+                        seen.insert(bundleId)
                         out.append(entry)
                     }
                 }
@@ -128,8 +138,7 @@ final class AppDataReader {
     private func synthesizeEntry(bundlePath: String, isSystem: Bool) -> [String: Any]? {
         let info = (NSDictionary(contentsOfFile: bundlePath + "/Info.plist") as? [String: Any]) ?? [:]
         guard let bundleId = info["CFBundleIdentifier"] as? String else { return nil }
-        // Best-effort data container lookup by walking
-        // /var/mobile/Containers/Data/Application/<UUID>/.com.apple.mobile_container_manager.metadata.plist
+        // Best-effort data container lookup via ContainerPaths (iOS 15-18+)
         let container = findDataContainer(for: bundleId) ?? ""
         return makeEntry(
             bundleId: bundleId,
@@ -139,44 +148,15 @@ final class AppDataReader {
     }
 
     private func findDataContainer(for bundleId: String) -> String? {
-        let fm = FileManager.default
-        let base = containerBase
-        guard let uuids = try? fm.contentsOfDirectory(atPath: base) else { return nil }
-        for u in uuids {
-            let meta = base + "/" + u + "/.com.apple.mobile_container_manager.metadata.plist"
-            if let d = NSDictionary(contentsOfFile: meta) as? [String: Any],
-               (d["MCMMetadataIdentifier"] as? String) == bundleId {
-                return base + "/" + u
-            }
-        }
-        return nil
+        // Delegate to centralized multi-path resolver
+        return ContainerPaths.findDataContainer(for: bundleId)
     }
 
     // MARK: - Path resolution
     //
-    // iOS system dirs live at the OS root regardless of jailbreak type:
-    //   /var/mobile/...          (data containers, LaunchServices cache)
-    //   /var/containers/Bundle/  (user app bundles)
-    // Only jailbreak-managed files are under /var/jb on rootless. The
-    // daemon has no-sandbox + platform-application entitlements so it
-    // can read these absolute paths whether we're root or mobile.
+    // Path resolution is now handled by ContainerPaths module which
+    // supports multiple iOS versions (15-18+) and jailbreak types
+    // (rootful, rootless, roothide).
     //
-    // Jailbreak app installs (Sileo .deb apps) DO move:
-    //   rootful  -> /Applications/<Name>.app
-    //   rootless -> /var/jb/Applications/<Name>.app
-    private var jbPrefix: String {
-        FileManager.default.fileExists(atPath: "/var/jb") ? "/var/jb" : ""
-    }
-    private var lsMapPath: String {
-        "/var/mobile/Library/MobileInstallation/LastLaunchServicesMap.plist"
-    }
-    private var bundleBaseUser: String {
-        "/var/containers/Bundle/Application"
-    }
-    private var bundleBaseSystem: String {
-        jbPrefix + "/Applications"
-    }
-    private var containerBase: String {
-        "/var/mobile/Containers/Data/Application"
-    }
+    // See ContainerPaths.swift for the full list of supported paths.
 }

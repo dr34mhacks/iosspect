@@ -3,10 +3,12 @@
 //
 // iOS has two roots per app:
 //   - data   /var/mobile/Containers/Data/Application/<UUID>/
+//           (or /private/var/mobile/... on iOS 18+)
 //   - bundle /var/containers/Bundle/Application/<UUID>/<App>.app
+//           (or /private/var/containers/... on iOS 18+)
 //
 // Both are surfaced under the same Files tab in the UI; the `root` query
-// parameter selects which.
+// parameter selects which. Uses ContainerPaths for multi-path resolution.
 
 import Foundation
 
@@ -35,47 +37,13 @@ enum FileBrowser {
     }
 
     private static func findBundlePath(pkg: String) -> String? {
-        let fm = FileManager.default
-
-        // 1. System app: /Applications/<Name>.app, identified by Info.plist
-        // CFBundleIdentifier. Limit iteration cost by reading only the plist.
-        for sysBase in ["/Applications", "/var/jb/Applications"] {
-            if let entries = try? fm.contentsOfDirectory(atPath: sysBase) {
-                for d in entries where d.hasSuffix(".app") {
-                    let p = sysBase + "/" + d
-                    let info = NSDictionary(contentsOfFile: p + "/Info.plist") as? [String: Any]
-                    if (info?["CFBundleIdentifier"] as? String) == pkg { return p }
-                }
-            }
-        }
-
-        // 2. User app: /var/containers/Bundle/Application/<UUID>/<Name>.app
-        let userBase = "/var/containers/Bundle/Application"
-        if let uuids = try? fm.contentsOfDirectory(atPath: userBase) {
-            for u in uuids {
-                let uuidDir = userBase + "/" + u
-                guard let appName = (try? fm.contentsOfDirectory(atPath: uuidDir))?.first(where: { $0.hasSuffix(".app") }) else { continue }
-                let p = uuidDir + "/" + appName
-                let info = NSDictionary(contentsOfFile: p + "/Info.plist") as? [String: Any]
-                if (info?["CFBundleIdentifier"] as? String) == pkg { return p }
-            }
-        }
-        return nil
+        // Delegate to centralized multi-path resolver (iOS 15-18+, rootful/rootless/roothide)
+        return ContainerPaths.findBundlePath(for: pkg)
     }
 
     private static func findDataContainerPath(pkg: String) -> String? {
-        let fm = FileManager.default
-        let base = "/var/mobile/Containers/Data/Application"
-        guard let uuids = try? fm.contentsOfDirectory(atPath: base) else { return nil }
-        // Walk container UUIDs, early-exit on match.
-        for u in uuids {
-            let meta = base + "/" + u + "/.com.apple.mobile_container_manager.metadata.plist"
-            if let d = NSDictionary(contentsOfFile: meta) as? [String: Any],
-               (d["MCMMetadataIdentifier"] as? String) == pkg {
-                return base + "/" + u
-            }
-        }
-        return nil
+        // Delegate to centralized multi-path resolver (iOS 15-18+, rootful/rootless/roothide)
+        return ContainerPaths.findDataContainer(for: pkg)
     }
 
     static func list(pkg: String, relative: String, root: RootKind) throws -> (root: String, entries: [Entry]) {

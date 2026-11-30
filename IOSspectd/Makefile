@@ -26,6 +26,7 @@ iosspectd_FILES = \
     Sources/Server/routes/ManifestRoutes.swift \
     Sources/Server/routes/LiveRoutes.swift \
     Sources/Server/routes/AssetRoutes.swift \
+    Sources/Root/ContainerPaths.swift \
     Sources/Root/AppDataReader.swift \
     Sources/Root/FileBrowser.swift \
     Sources/Root/PlistReader.swift \

@@ -1,4 +1,4 @@
-// SystemRoutes.swift - /api/status.
+// SystemRoutes.swift - /api/status, /api/diagnostics.
 import Foundation
 
 func systemRoutes(router: Router) {
@@ -6,7 +6,7 @@ func systemRoutes(router: Router) {
         let dev = DeviceInfo()
         return ctx.json([
             "app": "IOSspect",
-            "version": "0.1.0",
+            "version": "0.1.4",
             "buildType": "debug",
             "rootAvailable": dev.jailbroken,
             "shellUser": dev.user,
@@ -18,6 +18,18 @@ func systemRoutes(router: Router) {
                 "abi": dev.abi
             ]
         ])
+    }
+
+    // Diagnostics endpoint for troubleshooting container path issues
+    // on iOS 18+ and roothide jailbreaks.
+    router.get("/api/diagnostics") { _, ctx in
+        let dev = DeviceInfo()
+        var diag: [String: Any] = ContainerPaths.diagnostics()
+        diag["iosVersion"] = dev.iosVersion
+        diag["iosMajor"] = dev.sdk
+        diag["model"] = dev.model
+        diag["runningAsRoot"] = getuid() == 0
+        return ctx.json(diag)
     }
 }
 
