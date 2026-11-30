@@ -17,9 +17,14 @@ enum ContainerPaths {
     static let dataContainerCandidates: [String] = [
         "/var/mobile/Containers/Data/Application",
         "/private/var/mobile/Containers/Data/Application",
+        // iOS 18+ may use paths without /mobile/
+        "/var/containers/Data/Application",
+        "/private/var/containers/Data/Application",
         // Shared app groups (some apps store data here)
         "/var/mobile/Containers/Shared/AppGroup",
-        "/private/var/mobile/Containers/Shared/AppGroup"
+        "/private/var/mobile/Containers/Shared/AppGroup",
+        "/var/containers/Shared/AppGroup",
+        "/private/var/containers/Shared/AppGroup"
     ]
 
     /// Returns the first existing data container base path
@@ -75,7 +80,12 @@ enum ContainerPaths {
     /// All possible LaunchServices map locations
     static let launchServicesMapCandidates: [String] = [
         "/var/mobile/Library/MobileInstallation/LastLaunchServicesMap.plist",
-        "/private/var/mobile/Library/MobileInstallation/LastLaunchServicesMap.plist"
+        "/private/var/mobile/Library/MobileInstallation/LastLaunchServicesMap.plist",
+        // iOS 18+ possible locations
+        "/var/containers/Data/InternalDaemon/com.apple.mobileinstallationd/LastLaunchServicesMap.plist",
+        "/private/var/containers/Data/InternalDaemon/com.apple.mobileinstallationd/LastLaunchServicesMap.plist",
+        "/var/db/launchservices/com.apple.launchservices.db.plist",
+        "/private/var/db/launchservices/com.apple.launchservices.db.plist"
     ]
 
     /// Returns the first existing LaunchServices map path
@@ -95,11 +105,14 @@ enum ContainerPaths {
             for uuid in uuids {
                 let containerPath = base + "/" + uuid
 
-                // Try the standard metadata plist
+                // Try the standard metadata plist - iOS has used different names over versions
                 let metaPaths = [
                     containerPath + "/.com.apple.mobile_container_manager.metadata.plist",
-                    // iOS 18 may use different metadata locations
-                    containerPath + "/.com.apple.containermanagerd.metadata.plist"
+                    containerPath + "/.com.apple.containermanagerd.metadata.plist",
+                    // iOS 18+ possible alternatives
+                    containerPath + "/.com.apple.containers.metadata.plist",
+                    containerPath + "/.com.apple.MobileContainerManager.metadata.plist",
+                    containerPath + "/.metadata.plist"
                 ]
 
                 for metaPath in metaPaths {
@@ -180,15 +193,49 @@ enum ContainerPaths {
 
     /// Returns diagnostic info about detected paths (useful for troubleshooting)
     static func diagnostics() -> [String: Any] {
+        let fm = FileManager.default
+
+        // Count apps found in each bundle container
+        var bundleContainerCounts: [String: Int] = [:]
+        for base in allBundleContainerBases {
+            if let entries = try? fm.contentsOfDirectory(atPath: base) {
+                let appCount = entries.filter { uuid in
+                    let uuidPath = base + "/" + uuid
+                    if let contents = try? fm.contentsOfDirectory(atPath: uuidPath) {
+                        return contents.contains { $0.hasSuffix(".app") }
+                    }
+                    return false
+                }.count
+                bundleContainerCounts[base] = appCount
+            }
+        }
+
+        // Count data containers
+        var dataContainerCounts: [String: Int] = [:]
+        for base in allDataContainerBases {
+            if let entries = try? fm.contentsOfDirectory(atPath: base) {
+                dataContainerCounts[base] = entries.count
+            }
+        }
+
+        // Check all candidate paths for existence
+        var pathChecks: [String: Bool] = [:]
+        for path in dataContainerCandidates + bundleContainerCandidates + launchServicesMapCandidates {
+            pathChecks[path] = fm.fileExists(atPath: path)
+        }
+
         return [
             "dataContainerBase": dataContainerBase ?? "NOT FOUND",
             "allDataContainerBases": allDataContainerBases,
+            "dataContainerCounts": dataContainerCounts,
             "bundleContainerBase": bundleContainerBase ?? "NOT FOUND",
             "allBundleContainerBases": allBundleContainerBases,
+            "bundleContainerCounts": bundleContainerCounts,
             "launchServicesMapPath": launchServicesMapPath ?? "NOT FOUND",
             "systemAppPaths": systemAppPaths,
             "jbPrefix": jbPrefix,
-            "roothideJbroot": findRoothideJbroot() ?? "NOT FOUND"
+            "roothideJbroot": findRoothideJbroot() ?? "NOT FOUND",
+            "pathChecks": pathChecks
         ]
     }
 }

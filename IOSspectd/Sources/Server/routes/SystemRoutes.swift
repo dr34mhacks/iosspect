@@ -6,7 +6,7 @@ func systemRoutes(router: Router) {
         let dev = DeviceInfo()
         return ctx.json([
             "app": "IOSspect",
-            "version": "0.1.4",
+            "version": "0.1.5",
             "buildType": "debug",
             "rootAvailable": dev.jailbroken,
             "shellUser": dev.user,

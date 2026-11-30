@@ -1,6 +1,6 @@
 Package: com.iosspect.tool
 Name: IOSspect
-Version: 0.1.4
+Version: 0.1.5
 Architecture: iphoneos-arm
 Description: iOS runtime audit dashboard served over HTTPS from the jailbroken device. Supports iOS 15-18+ and roothide jailbreaks.
 Maintainer: dr34mhacks
