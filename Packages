@@ -1,0 +1,38 @@
+Package: com.iosspect.tool
+Version: 0.1.5
+Architecture: iphoneos-arm
+Maintainer: dr34mhacks
+Installed-Size: 952
+Depends: firmware (>= 15.0), openssl, network-cmds
+Filename: debs/com.iosspect.tool_0.1.5_iphoneos-arm.deb
+Size: 248204
+MD5sum: e43a36022fbbb73566893c887e0c1bda
+SHA1: 8cc9296c119f0525db13a59e2703d8564a8ecd24
+SHA256: 17d1c8f91c9f0a95faca4e5a52b7156d94debfbee44d0d4828c0a4dd224a234e
+Section: Development
+Homepage: https://github.com/dr34mhacks/iosspect
+Description: iOS runtime audit dashboard served over HTTPS from the jailbroken device. Supports iOS 15-18+ and roothide jailbreaks.
+Tag: role::hacker, purpose::pentest
+Author: dr34mhacks
+Icon: file:///Applications/IOSspect.app/AppIcon60x60@2x.png
+Name: IOSspect
+
+Package: com.iosspect.tool
+Version: 0.1.5
+Architecture: iphoneos-arm64
+Maintainer: dr34mhacks
+Installed-Size: 952
+Depends: firmware (>= 15.0), openssl, network-cmds
+Filename: debs/com.iosspect.tool_0.1.5_iphoneos-arm64.deb
+Size: 248284
+MD5sum: 17bcdb8af4d2f85f2ee819fd924c3012
+SHA1: d5023e40f7ba68dd62c6a65243d04ac3d6a951b8
+SHA256: d38925d3ed5f70145a88be1955b939d48c2b1b5a4fdbfe87f95a8f5897a0d83e
+Section: Development
+Homepage: https://github.com/dr34mhacks/iosspect
+Description: iOS runtime audit dashboard served over HTTPS from the jailbroken device. Supports iOS 15-18+ and roothide jailbreaks.
+Tag: role::hacker, purpose::pentest
+Author: dr34mhacks
+Icon: file:///Applications/IOSspect.app/AppIcon60x60@2x.png
+Name: IOSspect
+
