@@ -14,24 +14,32 @@ permissions:
 
 jobs:
   build-deb:
-    # Need Ubuntu 24.04: it ships libplist 2.3+ which provides
-    # libplist-2.0.so.4 (the ABI Theos's plistutil dynamically links
-    # against). 22.04 only had 2.2 (.so.3).
-    runs-on: ubuntu-latest
+    # Pin to Ubuntu 24.04 for stable libplist and package names.
+    # ubuntu-latest (26.04) has breaking changes in package names.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install host packaging deps
-        # libplist-utils brings plistutil. fakeroot lets dpkg-deb run
-        # without actual root. On 24.04 the libplist package name
-        # may differ across point releases, so install -utils and let
-        # apt resolve the runtime library dep.
+        # Install all dependencies Theos needs BEFORE running install-theos.
+        # This prevents issues with package name changes across Ubuntu versions.
         run: |
           sudo apt-get update
-          sudo apt-get install -y libplist-utils fakeroot xz-utils dpkg-dev
+          sudo apt-get install -y \
+            build-essential \
+            fakeroot \
+            rsync \
+            curl \
+            perl \
+            git \
+            xz-utils \
+            dpkg-dev \
+            libplist-utils \
+            libxml2-dev \
+            libssl-dev \
+            libtinfo5 || sudo apt-get install -y libtinfo6
           ldconfig -p | grep -i libplist || true
-          # Confirm plistutil can actually run
           plistutil --version || (echo "plistutil broken" && exit 1)
 
       - name: Cache Theos
@@ -39,7 +47,7 @@ jobs:
         id: theos-cache
         with:
           path: ~/theos
-          key: theos-${{ runner.os }}-swift58-v2
+          key: theos-${{ runner.os }}-ubuntu2404-swift58-v3
 
       - name: Install Theos
         if: steps.theos-cache.outputs.cache-hit != 'true'
