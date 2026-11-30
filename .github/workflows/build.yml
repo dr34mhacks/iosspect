@@ -14,19 +14,17 @@ permissions:
 
 jobs:
   build-deb:
-    # Pin to Ubuntu 24.04 for stable libplist and package names.
-    # ubuntu-latest (26.04) has breaking changes in package names.
+    # Pin to Ubuntu 24.04 for stable package names
     runs-on: ubuntu-24.04
+    env:
+      THEOS: ${{ github.workspace }}/theos
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install host packaging deps
-        # Install all dependencies Theos needs BEFORE running install-theos.
-        # This prevents issues with package name changes across Ubuntu versions.
+      - name: Install build dependencies
         run: |
           sudo apt-get update
-          # Install core deps first
           sudo apt-get install -y \
             build-essential \
             fakeroot \
@@ -38,58 +36,46 @@ jobs:
             dpkg-dev \
             libplist-utils \
             libxml2-dev \
-            libssl-dev
-          # libtinfo5 doesn't exist on 24.04, use libtinfo6 instead
-          sudo apt-get install -y libtinfo6 || true
-          ldconfig -p | grep -i libplist || true
-          plistutil --version || (echo "plistutil broken" && exit 1)
+            libssl-dev \
+            libtinfo6
+          plistutil --version
 
       - name: Cache Theos
         uses: actions/cache@v4
         id: theos-cache
         with:
-          path: ~/theos
-          key: theos-${{ runner.os }}-ubuntu2404-swift58-v3
+          path: ${{ github.workspace }}/theos
+          key: theos-ubuntu2404-swift58-sdk165-v5
 
-      - name: Install Theos
+      - name: Setup Theos (manual)
         if: steps.theos-cache.outputs.cache-hit != 'true'
         run: |
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+          set -e
 
-      - name: Install Swift cross-compiler for iOS
-        if: steps.theos-cache.outputs.cache-hit != 'true'
-        run: |
-          # install-theos does NOT bundle the Swift cross-compiler. Grab
-          # kabiroberai's prebuilt toolchain. Tarball extracts to
-          # ./linux/iphone/{bin,lib,...}, which is exactly where Theos
-          # expects to find swiftc.
-          cd $HOME/theos/toolchain
+          # Clone Theos
+          git clone --recursive https://github.com/theos/theos.git $THEOS
+
+          # Download toolchain from kabiroberai
+          mkdir -p $THEOS/toolchain
+          cd $THEOS/toolchain
           curl -fsSL https://github.com/kabiroberai/swift-toolchain-linux/releases/download/v2.3.0/swift-5.8-ubuntu22.04.tar.xz -o swift.tar.xz
           tar -xJf swift.tar.xz
           rm swift.tar.xz
-          ls -la linux/iphone/bin/swiftc
 
-      - name: Install iPhoneOS SDK
-        if: steps.theos-cache.outputs.cache-hit != 'true'
-        run: |
-          THEOS=$HOME/theos
+          # Download iOS SDK (16.5 is reliable)
           mkdir -p $THEOS/sdks
           cd $THEOS/sdks
-          # Try a wide SDK range. Newer first (better iOS 26 codesign),
-          # 16.5 as the dependable fallback (what install-theos ships).
-          for v in 18.5 18.2 18.0 17.5 17.0 16.5 15.5; do
-            url="https://github.com/theos/sdks/raw/master/iPhoneOS${v}.sdk.tar.xz"
-            if curl --output /dev/null --silent --head --fail "$url"; then
-              echo "using iPhoneOS${v} SDK"
-              curl -fsSL "$url" | tar -xJf -
-              break
-            fi
-          done
-          ls -1 $THEOS/sdks
+          curl -fsSL "https://github.com/theos/sdks/releases/download/master-b05b48e/iPhoneOS16.5.sdk.tar.xz" -o sdk.tar.xz
+          tar -xJf sdk.tar.xz
+          rm sdk.tar.xz
+
+          # Verify setup
+          echo "=== Theos setup complete ==="
+          ls -la $THEOS/toolchain/linux/iphone/bin/swiftc
+          ls -la $THEOS/sdks/
 
       - name: Build rootful .deb
         run: |
-          export THEOS=$HOME/theos
           export PATH=$THEOS/toolchain/linux/iphone/bin:$PATH
           unset THEOS_PACKAGE_SCHEME
           make package FINALPACKAGE=1
@@ -98,17 +84,16 @@ jobs:
 
       - name: Build rootless .deb
         run: |
-          export THEOS=$HOME/theos
           export PATH=$THEOS/toolchain/linux/iphone/bin:$PATH
           export THEOS_PACKAGE_SCHEME=rootless
           make clean package FINALPACKAGE=1
           mkdir -p out/rootless
           mv packages/*.deb out/rootless/
 
-      - name: Verify entitlements landed on the binaries
+      - name: Verify entitlements
         run: |
           set -e
-          export PATH=$HOME/theos/toolchain/linux/iphone/bin:$PATH
+          export PATH=$THEOS/toolchain/linux/iphone/bin:$PATH
           for variant in out/rootful out/rootless; do
             for deb in $variant/*.deb; do
               echo "=== $deb ==="
