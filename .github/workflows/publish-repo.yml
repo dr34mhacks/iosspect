@@ -6,7 +6,7 @@ name: publish-repo
 #   3. regenerates Packages, Packages.bz2, Packages.gz, Release
 #   4. publishes repo/ as the gh-pages branch
 #
-# Users add `https://thecybersandeep.github.io/<repo>/` to Sileo or
+# Users add `https://dr34mhacks.github.io/iosspect/` to Sileo or
 # Zebra and IOSspect appears, installable in one tap.
 
 on:
@@ -73,5 +73,5 @@ jobs:
           keep_files: false
           force_orphan: true
           enable_jekyll: false
-          user_name: thecybersandeep
+          user_name: dr34mhacks
           user_email: noreply@iosspect

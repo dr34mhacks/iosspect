@@ -17,7 +17,7 @@ Why jailbreak only: reading another app's `Containers/Data/Application/<UUID>/` 
 
 ### Sileo / Zebra
 
-1. Sources tab, `+`, paste `https://thecybersandeep.github.io/iosspect/`
+1. Sources tab, `+`, paste `https://dr34mhacks.github.io/iosspect/`
 2. Find **IOSspect**, tap **Get**
 3. Open the IOSspect icon on the home screen
 4. The dashboard shows: URL, cert fingerprint, browser password, **Start server**
@@ -28,7 +28,7 @@ Why jailbreak only: reading another app's `Containers/Data/Application/<UUID>/` 
 
 ### Manual `.deb`
 
-Grab the latest from [Releases](https://github.com/thecybersandeep/iosspect/releases) and `dpkg -i com.iosspect.tool_*.deb` over SSH. Both rootful and rootless variants are built per push.
+Grab the latest from [Releases](https://github.com/dr34mhacks/iosspect/releases) and `dpkg -i com.iosspect.tool_*.deb` over SSH. Both rootful and rootless variants are built per push.
 
 ## What's in it
 
@@ -59,7 +59,7 @@ The `publish-repo` workflow drops the produced `.deb` into `repo/debs/`, regener
 Requires Theos + iOS SDK on Linux or macOS.
 
 ```
-git clone https://github.com/thecybersandeep/iosspect
+git clone https://github.com/dr34mhacks/iosspect
 cd iosspect
 make package FINALPACKAGE=1
 # rootless variant:

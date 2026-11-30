@@ -3,10 +3,10 @@ Name: IOSspect
 Version: 0.1.4
 Architecture: iphoneos-arm
 Description: iOS runtime audit dashboard served over HTTPS from the jailbroken device. Supports iOS 15-18+ and roothide jailbreaks.
-Maintainer: thecybersandeep
-Author: thecybersandeep
+Maintainer: dr34mhacks
+Author: dr34mhacks
 Section: Development
-Homepage: https://github.com/thecybersandeep/iosspect
+Homepage: https://github.com/dr34mhacks/iosspect
 Depends: firmware (>= 15.0), openssl, network-cmds
 Tag: role::hacker, purpose::pentest
 Icon: file:///Applications/IOSspect.app/AppIcon60x60@2x.png
